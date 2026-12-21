@@ -1,0 +1,121 @@
+{
+  "schema_version": 1,
+  "description": "macOS WeChat 4.x arm64 anti-revoke profiles keyed by CFBundleVersion (never short version alone).",
+  "profiles": {
+    "270692": {
+      "short_version": "4.2.1",
+      "wechat_bundle_version": "4.2.1.100",
+      "arch": "arm64",
+      "binary_relpath": "Contents/Resources/wechat.dylib",
+      "anchors": {
+        "revokemsg_str": "0x740282f",
+        "newmsgid_str": "0x728c976",
+        "replacemsg_str": "0x7402844",
+        "parse_revokemsg_xref": "0x4254124",
+        "parse_newmsgid_xref": "0x42544c4",
+        "parse_replacemsg_xref": "0x42544f0",
+        "parse_false_ret": "0x4254008",
+        "is_revoke_msg_type": "0x3f03378",
+        "handle_revoke_msg": "0x2a3b760",
+        "inner_handle_revoke_msg": "0x2a3b7d8",
+        "process_revoke_content": "0x2d15f4c",
+        "dedup_newmsgid_read": "0x2d16230"
+      },
+      "modes": {
+        "silent": {
+          "description": "Early-return true from unified innerHandleRevokeMsg choke point (covers XML Path A and bypass Path B; no deletion, no tip).",
+          "entries": [
+            {
+              "vmaddr": "0x2a3b7d8",
+              "expected_hex": "f657bda9f44f01a9",
+              "patch_hex": "20008052c0035fd6",
+              "note": "stp x22,x21,[sp,#-0x30]!; stp x20,x19,[sp,#0x10] -> mov w0, #1; ret"
+            }
+          ]
+        },
+        "keeptip": {
+          "description": "Zero newmsgid reads at pending-remove, getMsgBySvrId, tipMsg.svrId, and lookup/delete inside unified processRevokeContent while keeping dedup (0x2d16230) intact.",
+          "entries": [
+            {
+              "vmaddr": "0x2d162fc",
+              "expected_hex": "c1e640f9",
+              "patch_hex": "010080d2",
+              "note": "pending-vec removal: ldr x1, [x22, #0x1c8] -> mov x1, #0"
+            },
+            {
+              "vmaddr": "0x2d16540",
+              "expected_hex": "22e540f9",
+              "patch_hex": "020080d2",
+              "note": "getMsgBySvrId: ldr x2, [x9, #0x1c8] -> mov x2, #0"
+            },
+            {
+              "vmaddr": "0x2d16a1c",
+              "expected_hex": "c8e640f9",
+              "patch_hex": "080080d2",
+              "note": "tipMsg.svrId assignment: ldr x8, [x22, #0x1c8] -> mov x8, #0 (prevents svrId collision with kept original message/image)"
+            },
+            {
+              "vmaddr": "0x2d16a90",
+              "expected_hex": "c1e640f9",
+              "patch_hex": "010080d2",
+              "note": "msg lookup/delete: ldr x1, [x22, #0x1c8] -> mov x1, #0"
+            }
+          ]
+        },
+        "keeptip-parse": {
+          "description": "Legacy comparison mode: zero parsed newmsgid in parseRevokeXML only (bypassed by Path B 0x2d0c798).",
+          "entries": [
+            {
+              "vmaddr": "0x42544e8",
+              "expected_hex": "60e600f9",
+              "patch_hex": "7fe600f9",
+              "note": "str x0, [x19, #0x1c8] -> str xzr, [x19, #0x1c8]"
+            }
+          ]
+        },
+        "silent-parse": {
+          "description": "Legacy comparison mode: skip <revokemsg> parsing in parseRevokeXML and jump to false-return epilogue.",
+          "entries": [
+            {
+              "vmaddr": "0x425413c",
+              "expected_hex": "00180034",
+              "patch_hex": "b3ffff17",
+              "note": "cbz w0, 0x425443c -> b 0x4254008"
+            }
+          ]
+        }
+      },
+      "rich_tip_hook": {
+        "description": "Optional companion dylib hook for rich-tip mode: keeps original message (same 3 keeptip edits), reads recalled content via getMsgBySvrId, and appends verbatim text or media summary after WeChat's original recall notice.",
+        "dylib_install_name": "@rpath/libwechat_keeptip.dylib",
+        "dylib_relpath": "Contents/Frameworks/libwechat_keeptip.dylib",
+        "data_slot_vmaddr": "0x8db8200",
+        "symbols": {
+          "process_revoke_content": "0x2d15f4c",
+          "dynamic_cast": "0x680ae4c",
+          "ti_src": "0x8982bd0",
+          "ti_dst": "0x8987d08",
+          "get_acct": "0x3d35cd8",
+          "get_svc": "0x3c4e910",
+          "get_msg_mgr": "0x236e330",
+          "get_msg_by_svrid": "0x2a15550",
+          "msg_dtor": "0x41feb30"
+        },
+        "entries": [
+          {
+            "vmaddr": "0x6814608",
+            "expected_hex": "0000000000000000000000000000000000000000",
+            "patch_hex": "302d0190100241f9500000b400021fd64d061417",
+            "note": "20B fail-safe veneer in __stub_helper->__objc_stubs zero cave -> [0x8db8200] or b 0x2d15f4c"
+          },
+          {
+            "vmaddr": "0x2a3b840",
+            "expected_hex": "c3690b94",
+            "patch_hex": "7263f794",
+            "note": "bl 0x2d15f4c -> bl 0x6814608"
+          }
+        ]
+      }
+    }
+  }
+}

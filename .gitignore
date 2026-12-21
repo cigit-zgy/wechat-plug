@@ -1,0 +1,20 @@
+# 临时与本机产物
+tmp/
+__pycache__/
+*.pyc
+00_archive/*
+!00_archive/README.md
+.DS_Store
+.vscode/
+.idea/
+.venv/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.env
+.env.*
+!.env.example
+# docs/logs/ 为永久留存的运行日志，严禁加入忽略
